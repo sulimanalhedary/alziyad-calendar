@@ -422,7 +422,7 @@ function messageFor(date,offset,group,photo=currentPhoto()){
  const label=group.startsWith('occasion:')?group.slice(9):group==='works'?'':group==='friday'?'رسالة الجمعة':national?'رسالة اليوم الوطني':'رسالة اليوم';
  const text=pool[((sequence+offset)%pool.length+pool.length)%pool.length];
  const guide=group==='works'&&GUIDE_TIPS.find(tip=>tip.text===text);
- return {label:guide?'دليل المقاولين • ص '+guide.page:label,text};
+ return {label:guide?'رسالة اليوم':label,text};
 }
 const FIXED_OCCASIONS_2027=[
  ['02-22','يوم التأسيس'],['03-11','يوم العلم'],['03-20','بداية الربيع',true],['03-27','ساعة الأرض',true],['04-22','يوم الأرض'],['04-28','اليوم العالمي للسلامة والصحة في العمل'],['05-01','يوم العمال'],['06-05','اليوم العالمي للبيئة'],['06-21','بداية الصيف',true],['09-24','بداية الخريف',true] /* العرض مؤجل عن التاريخ الفلكي 23 سبتمبر */,['09-23','اليوم الوطني السعودي'],['10-01','اليوم العالمي للقهوة'],['10-04','اليوم العالمي للإسكان'],['10-31','اليوم العالمي للمدن'],['12-22','بداية الشتاء',true]

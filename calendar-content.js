@@ -393,10 +393,13 @@ function preferredMessages(group,photo){
  const themed=WORK_THEMES[WORK_PHOTO_THEMES[Number(number)-1]]||[];
  return [...themed,...GUIDE_TIPS.filter(tip=>tip.photos.includes(Number(number))).map(tip=>tip.text)];
 }
+for(const [city,phrases] of Object.entries({"الرياض":["من المصمك إلى أفق الأبراج، تتجاور في الرياض ذاكرة المكان وطموح المستقبل.","في الرياض، تتكامل قيمة الشوارع مع جودة الأرصفة ومساحات المشاة.","تروي عمارة الرياض القديمة حكاية التكيف مع المناخ المحلي."],"ثادق":["في ثادق، تحمل تفاصيل العمارة النجدية ذاكرة الأجيال.","صباح ثادق، حيث تستعيد النفس هدوءها بين ملامح الطبيعة.","حفظ المباني القديمة في ثادق حفظ لذاكرة المكان وأهله."],"الدرعية":["حي الطريف شاهد على تاريخ الدولة السعودية الأولى.","في الدرعية، تكشف الجدران الطينية عن جمال العمارة النجدية.","تمنح الأزقة والظلال في الدرعية درسًا في علاقة العمارة بالمناخ."]})) CITY_MESSAGES[city].push(...phrases);
 const ALL_WORK_MESSAGES=[...Object.values(WORK_THEMES).flat(),...WORK_MESSAGES];
 const ALL_GENERAL_MESSAGES=[...Object.values(CITY_MESSAGES).flat(),...GENERAL_MESSAGES];
 function messagePool(date,group,photo=currentPhoto()){
  if(group==='friday')return FRIDAY_MESSAGES;
+ if(CITY_MESSAGES[group])return CITY_MESSAGES[group];
+ if(group==='general' && CITY_MESSAGES[photo.loc])return CITY_MESSAGES[photo.loc];
  if(group==='general' && isNationalDay(date))return NATIONAL_DAY_MESSAGES;
  const preferred=preferredMessages(group,photo);
  const all=group==='works'?ALL_WORK_MESSAGES:ALL_GENERAL_MESSAGES;
@@ -413,21 +416,35 @@ function messageFor(date,offset,group,photo=currentPhoto()){
  const guide=group==='works'&&GUIDE_TIPS.find(tip=>tip.text===text);
  return {label:guide?'دليل المقاولين • ص '+guide.page:label,text};
 }
+const FIXED_OCCASIONS_2027=[
+ ['02-22','يوم التأسيس'],['03-11','يوم العلم'],['03-20','بداية الربيع',true],['03-27','ساعة الأرض',true],['04-22','يوم الأرض'],['04-28','اليوم العالمي للسلامة والصحة في العمل'],['05-01','يوم العمال'],['06-05','اليوم العالمي للبيئة'],['06-21','بداية الصيف',true],['09-22','بداية الخريف',true],['09-23','اليوم الوطني السعودي'],['10-01','اليوم العالمي للقهوة'],['10-04','اليوم العالمي للإسكان'],['10-31','اليوم العالمي للمدن'],['12-22','بداية الشتاء',true]
+];
+const EXHIBITIONS_2027=[
+ ['02-01','02-04','سيتي سكيب العالمي (النسخة المؤجلة)'],['03-22','03-24','جدة كونستركت'],['04-21','04-21','مؤتمر تقنية البناء'],['05-24','05-27','بيج 5 – العمارة والتشطيبات / الحجر والواجهات'],['06-08','06-10','معرض البنية التحتية العالمي'],['09-19','09-22','بيج 5 – البناء وخدمات المباني'],['11-01','11-04','البناء السعودي'],['11-15','11-18','سيتي سكيب العالمي']
+];
+function date2027(md){return Date.parse('2027-'+md+'T00:00:00Z')/DAY_MS}
+function upcomingExhibition(date){
+ const day=calendarDay(date);
+ for(const [start,end,name] of EXHIBITIONS_2027){const a=date2027(start),b=date2027(end);if(day<=b)return {name,remaining:Math.max(0,a-day),ongoing:day>=a,start:'2027-'+start,end:'2027-'+end};}
+ return null;
+}
 const occasionCache=new Map();
 function upcomingOccasion(date){
  const day=calendarDay(date);if(occasionCache.has(day))return occasionCache.get(day);
- const hijriParts=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura',{timeZone:'UTC',month:'numeric',day:'numeric'});
+ const fmt=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura',{timeZone:'UTC',month:'numeric',day:'numeric'});
  let result=null;
- // Only show an occasion within the next fourteen calendar days, including today.
- for(let remaining=0;remaining<=14;remaining++){
-  const d=new Date((day+remaining)*DAY_MS),parts=hijriParts.formatToParts(d);
-  const month=Number(parts.find(p=>p.type==='month').value),dom=Number(parts.find(p=>p.type==='day').value);
-  let name='',estimated=false;
-  if(d.getUTCMonth()===8&&d.getUTCDate()===23)name='اليوم الوطني السعودي';
-  else if(month===9&&dom===1){name='شهر رمضان';estimated=true}
-  else if(month===10&&dom===1){name='عيد الفطر';estimated=true}
-  else if(month===12&&dom===10){name='عيد الأضحى';estimated=true}
-  if(name){result={name,remaining,estimated};break}
+ for(let remaining=0;remaining<=366;remaining++){
+ const d=new Date((day+remaining)*DAY_MS),parts=fmt.formatToParts(d);
+ const month=Number(parts.find(p=>p.type==='month').value),dom=Number(parts.find(p=>p.type==='day').value);
+ const md=d.toISOString().slice(5,10),fixed=d.getUTCFullYear()===2027?FIXED_OCCASIONS_2027.find(x=>x[0]===md):null;
+ let name='',estimated=false,provisional=false;
+ if(month===9&&dom===1){name='شهر رمضان';estimated=true}
+ else if(month===10&&dom===1){name='عيد الفطر';estimated=true}
+ else if(month===12&&dom===9){name='يوم عرفة';estimated=true}
+ else if(month===12&&dom===10){name='عيد الأضحى';estimated=true}
+ else if(fixed){name=fixed[1];provisional=!!fixed[2]}
+ else if(md==='09-23')name='اليوم الوطني السعودي';
+ if(name){result={name,remaining,estimated,provisional};break}
  }
  if(occasionCache.size>32)occasionCache.clear();occasionCache.set(day,result);return result;
 }

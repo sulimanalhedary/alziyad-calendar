@@ -387,20 +387,27 @@ const GUIDE_TIPS=[
  {photos:[51,102,109,115],page:'٢٣٥',text:'عند توريد عزل الجدار الخارجي، نقارن نوع المادة وسماكتها وكثافتها بما في مخططات كفاءة الطاقة.'}
 ];
 function preferredMessages(group,photo){
- if(group==='general')return CITY_MESSAGES[photo.loc]||[];
+ if(CITY_MESSAGES[group])return CITY_MESSAGES[group];
+ if(group==='general')return [];
  if(group!=='works')return [];
  const number=photo.url?.match(/\/works\/work-(\d+)\.jpg$/)?.[1];
  const themed=WORK_THEMES[WORK_PHOTO_THEMES[Number(number)-1]]||[];
  return [...themed,...GUIDE_TIPS.filter(tip=>tip.photos.includes(Number(number))).map(tip=>tip.text)];
 }
 for(const [city,phrases] of Object.entries({"الرياض":["من المصمك إلى أفق الأبراج، تتجاور في الرياض ذاكرة المكان وطموح المستقبل.","في الرياض، تتكامل قيمة الشوارع مع جودة الأرصفة ومساحات المشاة.","تروي عمارة الرياض القديمة حكاية التكيف مع المناخ المحلي."],"ثادق":["في ثادق، تحمل تفاصيل العمارة النجدية ذاكرة الأجيال.","صباح ثادق، حيث تستعيد النفس هدوءها بين ملامح الطبيعة.","حفظ المباني القديمة في ثادق حفظ لذاكرة المكان وأهله."],"الدرعية":["حي الطريف شاهد على تاريخ الدولة السعودية الأولى.","في الدرعية، تكشف الجدران الطينية عن جمال العمارة النجدية.","تمنح الأزقة والظلال في الدرعية درسًا في علاقة العمارة بالمناخ."]})) CITY_MESSAGES[city].push(...phrases);
-const ALL_WORK_MESSAGES=[...Object.values(WORK_THEMES).flat(),...WORK_MESSAGES];
-const ALL_GENERAL_MESSAGES=[...Object.values(CITY_MESSAGES).flat(),...GENERAL_MESSAGES];
+const ALL_WORK_MESSAGES=[...new Set([...Object.values(WORK_THEMES).flat(),...GUIDE_TIPS.map(t=>t.text),...WORK_MESSAGES])];
+// Preserve existing wording while assigning each explicitly local phrase to its city.
+for(let i=GENERAL_MESSAGES.length-1;i>=0;i--){
+ const phrase=GENERAL_MESSAGES[i];
+ const city=Object.keys(CITY_MESSAGES).find(c=>phrase.startsWith('عن '+c+':'));
+ if(city){CITY_MESSAGES[city].push(phrase);GENERAL_MESSAGES.splice(i,1);}
+}
+const CITY_SHARED_MESSAGES=GENERAL_MESSAGES.filter(t=>/^(صباح الخير|عبارة صباحية|عبارة اليوم|عبارة:|ختام اليوم)/.test(t));
+const ALL_GENERAL_MESSAGES=[...GENERAL_MESSAGES];
 function messagePool(date,group,photo=currentPhoto()){
  if(group==='friday')return FRIDAY_MESSAGES;
  if(group.startsWith('occasion:'))return OCCASION_MESSAGES[group.slice(9)]||GENERAL_MESSAGES;
- if(CITY_MESSAGES[group])return CITY_MESSAGES[group];
- if(group==='general' && CITY_MESSAGES[photo.loc])return CITY_MESSAGES[photo.loc];
+ if(CITY_MESSAGES[group])return [...CITY_MESSAGES[group],...CITY_SHARED_MESSAGES];
  if(group==='general' && isNationalDay(date))return NATIONAL_DAY_MESSAGES;
  const preferred=preferredMessages(group,photo);
  const all=group==='works'?ALL_WORK_MESSAGES:ALL_GENERAL_MESSAGES;
@@ -540,3 +547,23 @@ const OCCASION_MESSAGES={
     "التقنيات الجديدة تستحق التقييم وفق احتياجات المشروع الفعلية."
   ]
 };
+
+OCCASION_MESSAGES['اليوم الوطني السعودي'].push(...NATIONAL_DAY_MESSAGES);
+function activeOccasionMessageGroup(date){
+ const day=calendarDay(date),d=new Date(day*DAY_MS);
+ const parts=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura',{timeZone:'UTC',month:'numeric',day:'numeric'}).formatToParts(d);
+ const m=Number(parts.find(p=>p.type==='month').value),n=Number(parts.find(p=>p.type==='day').value);
+ if(m===12&&n===9)return 'occasion:يوم عرفة';
+ if(m===12&&n>=10&&n<=13)return 'occasion:عيد الأضحى';
+ if(m===10&&n<=3)return 'occasion:عيد الفطر';
+ if(d.getUTCFullYear()===2027){
+ for(const [md,name] of FIXED_OCCASIONS_2027){
+ const delta=day-date2027(md);
+ const before=['يوم التأسيس','اليوم الوطني السعودي'].includes(name)?3:0;
+ const after=name.startsWith('بداية ')?2:0;
+ if(delta>=-before&&delta<=after)return 'occasion:'+name;
+ }}
+ if(m===9)return 'occasion:شهر رمضان';
+ if(upcomingExhibition(date)?.ongoing)return 'occasion:المعارض المهنية';
+ return null;
+}
